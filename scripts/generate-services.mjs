@@ -1,7 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { services, site, retiredServiceSlugs } from "./services-data.mjs";
+import { services, site, retiredServiceSlugs, workPhotos } from "./services-data.mjs";
 
-const cssVersion = "2026111401";
 const iconVersion = "2026110903";
 const scriptVersion = "2026110903";
 
@@ -9,7 +8,19 @@ const categoryLabel = (service) => ({ electric: "كهرباء", water: "سباك
 const categoryHeading = (service) => ({ electric: "خدمة كهربائية", water: "خدمة سباكة", finishing: "خدمة ديكور وتشطيب" })[service.category];
 const categoryClass = (service) => service.category === "water" ? " catalog-card--water" : service.category === "finishing" ? " catalog-card--finishing" : "";
 const serviceUrl = (service) => `${site.origin}/services/${service.slug}`;
-const imageUrl = (service) => `${site.origin}/assets/services/${service.image}`;
+const brandShare = { url: site.shareImage, width: site.shareImageWidth, height: site.shareImageHeight, alt: site.name };
+
+function serviceImage(service) {
+  const photo = workPhotos.find((item) => item.service === service.slug);
+  if (photo) return { ...photo, url: `${site.origin}${photo.path}`, label: "صورة من أعمال أبو تالين" };
+
+  const path = `/assets/services/${service.image}`;
+  return { path, url: `${site.origin}${path}`, width: 1200, height: 800, alt: service.imageAlt, label: "رسم توضيحي للخدمة" };
+}
+
+function imageSchema(image) {
+  return { "@type": "ImageObject", url: image.url, contentUrl: image.url, width: image.width, height: image.height, caption: image.alt };
+}
 const whatsappUrl = (service) => `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(`مرحبًا، أريد طلب خدمة ${service.title} في الرياض.`)}`;
 const icon = (name, fill = false) => `<svg class="icon-svg${fill ? " icon-svg--fill" : ""}" aria-hidden="true"><use href="/icons.svg?v=${iconVersion}#${name}"></use></svg>`;
 
@@ -41,7 +52,7 @@ function serviceCard(service, heading = "h3", eager = false) {
   </article>`;
 }
 
-function documentHead({ title, description, canonical, ogType = "website", image = site.shareImage, schema = [], robots = "index, follow, max-image-preview:large, max-snippet:-1" }) {
+function documentHead({ title, description, canonical, ogType = "website", image = brandShare, schema = [], robots = "index, follow, max-image-preview:large, max-snippet:-1" }) {
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -58,19 +69,22 @@ function documentHead({ title, description, canonical, ogType = "website", image
   <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png?v=${iconVersion}" sizes="180x180">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="/styles.css?v=${cssVersion}">
+  <link rel="stylesheet" href="/styles.css?v=${site.stylesheetVersion}">
   <meta property="og:locale" content="ar_SA">
   <meta property="og:type" content="${ogType}">
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="${description}">
   <meta property="og:url" content="${canonical}">
   <meta property="og:site_name" content="${site.name}">
-${image ? `  <meta property="og:image" content="${image}"><meta property="og:image:width" content="${image === site.shareImage ? site.shareImageWidth : 1200}"><meta property="og:image:height" content="${image === site.shareImage ? site.shareImageHeight : 800}">\n` : ""}  <meta name="twitter:card" content="${image ? "summary_large_image" : "summary"}">
-  <meta property="og:image:alt" content="${image === site.shareImage ? site.name : title}">
+  <meta property="og:image" content="${image.url}">
+  <meta property="og:image:width" content="${image.width}">
+  <meta property="og:image:height" content="${image.height}">
+  <meta property="og:image:alt" content="${image.alt}">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${title}">
   <meta name="twitter:description" content="${description}">
-  <meta name="twitter:image" content="${image}">
-  <meta name="twitter:image:alt" content="${image === site.shareImage ? site.name : title}">
+  <meta name="twitter:image" content="${image.url}">
+  <meta name="twitter:image:alt" content="${image.alt}">
   <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": [...commonGraph(), ...schema] }).replace(/</g, "\\u003c")}</script>
 <meta name="creator" content="المهندس إسلام الشيخ"><style id="eslam-developer-credit-style">:root{--es-credit-accent:var(--electric,#ffbd48)}
 /* Unified developer signature: Eslam Elshikh. Keep client branding and rights intact. */
@@ -91,36 +105,50 @@ ${image ? `  <meta property="og:image" content="${image}"><meta property="og:ima
 }
 
 
-const modified = "2026-11-14";
+const modified = "2026-12-06";
 const businessId = `${site.origin}/#business`;
 const websiteId = `${site.origin}/#website`;
-const city = { "@type": "City", name: "الرياض" };
+const city = {
+  "@type": "City",
+  name: site.serviceArea.city,
+  containedInPlace: {
+    "@type": "AdministrativeArea",
+    name: site.serviceArea.region,
+    containedInPlace: { "@type": "Country", name: site.serviceArea.country }
+  }
+};
 const serviceId = (service) => `${serviceUrl(service)}#service`;
 const contactLink = (service) => `/contact${service ? `?service=${service.slug}` : ""}`;
 
 function commonGraph() {
   return [
     {
-      "@type": "HomeAndConstructionBusiness", "@id": businessId,
-      name: site.name, url: `${site.origin}/`, description: site.description,
+      "@type": "Organization", "@id": businessId,
+      name: site.name, alternateName: "أبو تالين", url: `${site.origin}/`, description: site.description,
       telephone: site.phoneInternational,
-      address: { "@type": "PostalAddress", addressLocality: "الرياض", addressRegion: "منطقة الرياض", addressCountry: "SA" },
       areaServed: city,
-      openingHoursSpecification: site.hours.map((period) => ({
-        "@type": "OpeningHoursSpecification",
-        dayOfWeek: period.days.map((day) => `https://schema.org/${day}`),
-        opens: period.closed ? "00:00" : period.opens,
-        closes: period.closed ? "00:00" : period.closes
-      })),
       logo: { "@type": "ImageObject", "@id": `${site.origin}/#logo`, url: `${site.origin}/assets/brand/icon-512.png`, width: 512, height: 512, caption: site.name },
       image: { "@id": `${site.origin}/#brand-image` },
-      contactPoint: { "@type": "ContactPoint", telephone: site.phoneInternational, contactType: "customer service", availableLanguage: ["ar"], areaServed: city },
+      contactPoint: {
+        "@type": "ContactPoint",
+        telephone: site.phoneInternational,
+        contactType: "customer service",
+        url: `${site.origin}/contact`,
+        availableLanguage: ["ar"],
+        areaServed: city,
+        hoursAvailable: site.hours.filter((period) => !period.closed).map((period) => ({
+          "@type": "OpeningHoursSpecification",
+          dayOfWeek: period.days.map((day) => `https://schema.org/${day}`),
+          opens: period.opens,
+          closes: period.closes
+        }))
+      },
       hasOfferCatalog: { "@type": "OfferCatalog", name: "خدمات الساندويتش بانل والجبس والديكور", itemListElement: services.map((service) => ({ "@type": "Offer", itemOffered: { "@id": serviceId(service) } })) }
     },
     { "@type": "WebSite", "@id": websiteId, url: `${site.origin}/`, name: site.name, inLanguage: "ar-SA", publisher: { "@id": businessId }, creator: { "@id": "https://www.eslam-elshikh.com/#person" }, creditText: "تصميم وبرمجة وتطوير الموقع: المهندس إسلام الشيخ" },
     { "@type": "Person", "@id": "https://www.eslam-elshikh.com/#person", name: "إسلام الشيخ", alternateName: ["المهندس إسلام الشيخ", "Eslam Elshikh"], url: "https://www.eslam-elshikh.com/", sameAs: ["https://github.com/EslamElshikh-dev"] },
     { "@type": "ImageObject", "@id": `${site.origin}/#brand-image`, url: site.shareImage, contentUrl: site.shareImage, width: site.shareImageWidth, height: site.shareImageHeight, caption: site.name, inLanguage: "ar-SA" },
-    ...services.map((service) => ({ "@type": "Service", "@id": serviceId(service), name: service.title, serviceType: service.title, description: service.summary, url: serviceUrl(service), image: imageUrl(service), areaServed: city, provider: { "@id": businessId } }))
+    ...services.map((service) => ({ "@type": "Service", "@id": serviceId(service), name: service.title, serviceType: service.title, description: service.summary, url: serviceUrl(service), image: imageSchema(serviceImage(service)), areaServed: city, provider: { "@id": businessId } }))
   ];
 }
 
@@ -157,14 +185,38 @@ function requestForm() {
  return `<section class="section request-section" id="request"><div class="container request-layout"><div class="request-intro"><span class="eyebrow">طلب مرتب من أول رسالة</span><h2>عندك مساحة؟<br><span>خلّنا نعرف فكرتك.</span></h2><p>اختر الخدمة وأضف ما تعرفه عن الموقع. سنجهّز لك رسالة لمراجعتها داخل واتساب قبل إرسالها.</p><div class="brief-points"><span>${icon("home")}الحي ونوع المساحة</span><span>${icon("services")}المقاسات أو الفكرة</span><span>${icon("shield")}نطاق واضح قبل التنفيذ</span></div><a class="direct-contact" href="tel:${site.phoneInternational}">تفضّل الاتصال؟ <bdi>${site.phoneDisplay}</bdi> ←</a></div><form class="project-form" data-project-form aria-label="تجهيز طلب مشروع عبر واتساب"><div class="project-form__top"><span>تفاصيل مشروعك</span><small>المقاسات التقريبية تكفي للبدء</small></div><label for="project-service">الخدمة المطلوبة</label><select name="service" id="project-service">${services.map((s) => `<option value="${s.slug}">${s.title}</option>`).join("")}</select><div class="form-row"><div><label for="project-district">الحي في الرياض <small>اختياري</small></label><input id="project-district" name="district" type="text" maxlength="80" autocomplete="address-level3" placeholder="مثال: حي الياسمين"></div><div><label for="project-space">نوع المساحة <small>اختياري</small></label><select id="project-space" name="space"><option value="">اختر نوع الموقع</option><option>منزل أو فيلا</option><option>مكتب أو محل</option><option>ملحق أو مساحة أخرى</option></select></div></div><label for="project-details">المقاسات والفكرة <small>اختياري</small></label><textarea name="details" id="project-details" rows="3" maxlength="700" placeholder="أبعاد تقريبية، سقف أو جدار، أو وصف الفكرة المطلوبة..."></textarea><a class="button button--dark project-form__submit" data-quote-link href="https://wa.me/${site.whatsapp}" target="_blank" rel="noopener noreferrer">${icon("whatsapp",true)}جهّز رسالتي على واتساب <span aria-hidden="true">←</span></a><p class="form-note">راجع الرسالة وأضف صور الموقع داخل واتساب قبل الإرسال. السعر والموعد بعد مراجعة التفاصيل.</p></form></div></section>`;
 }
 
+function completedWork() {
+  return `<section class="section section--soft" id="work" aria-labelledby="work-heading">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="work-heading">صور من أعمال أبو تالين</h2>
+        <p>نعاين المساحة وننفّذ أعمال الألواح والجبس بورد والديكور في موقع العميل داخل مدينة الرياض.</p>
+      </div>
+      <div class="work-gallery">
+        ${workPhotos.map((photo) => `<figure class="work-gallery__item">
+          <img src="${photo.path}" width="${photo.width}" height="${photo.height}" alt="${photo.alt}" loading="lazy" decoding="async">
+          <figcaption>
+            <h3>${photo.title}</h3>
+            <p>${photo.caption}</p>
+            <a class="text-link" href="/services/${photo.service}">استعرض الخدمة <span aria-hidden="true">←</span></a>
+          </figcaption>
+        </figure>`).join("")}
+      </div>
+    </div>
+  </section>`;
+}
+
 function home() {
- const schema = pageSchema("/", site.name, site.description, "WebPage", { mainEntity: { "@id": businessId } });
+ const schema = pageSchema("/", site.name, site.description, "WebPage", {
+   mainEntity: { "@id": businessId },
+   image: workPhotos.map((photo) => imageSchema({ ...photo, url: `${site.origin}${photo.path}` }))
+ });
  return `${documentHead({title:`${site.name} | الرياض`,description:site.description,canonical:`${site.origin}/`,schema})}<body>${header("home")}<main id="main-content">
  <section class="atelier-hero"><div class="container atelier-hero__grid"><div class="atelier-hero__copy"><span class="eyebrow eyebrow--light">حلول للأسقف والجدران · الرياض</span><h1>ساندويتش بانل<br> <span>وديكور ابو تالين</span></h1><p class="atelier-hero__lede">من تغطية المساحة إلى تفاصيلها الأخيرة.</p><p>تركيب ألواح الساندويتش بانل، وأعمال الجبس بورد وديكورات الجدران والأسقف؛ بفكرة تناسب المكان، ونطاق عمل واضح قبل البداية.</p>${actions(null,true)}<div class="hero-facts"><span>${icon("home")}منازل ومنشآت</span><span>${icon("services")}بانل · جبس · ديكور</span><span>${icon("shield")}داخل الرياض</span></div></div><div class="blueprint-visual"><div class="blueprint-visual__top"><span>من الخامة إلى المساحة</span><b>01 / 03</b></div><div class="blueprint-visual__image"><img src="/assets/services/sandwich-panel.webp" width="1200" height="800" alt="رسم توضيحي لطبقات ألواح الساندويتش بانل وتفاصيل تكوينها" fetchpriority="high" decoding="async"></div><div class="blueprint-visual__caption"><span class="illustration-label">رسم توضيحي</span><strong>طبقات متكاملة.<br>وتفاصيل تستحق الاهتمام.</strong><small>تُحدد مواصفات الألواح والتثبيت حسب الاستخدام وحالة الموقع.</small></div><div class="visual-services">${services.map((s,i)=>`<a href="/services/${s.slug}"><b>0${i+1}</b><span>${s.title}</span>${icon(s.icon)}</a>`).join("")}</div></div></div></section>
  <section class="service-overview section" id="services"><div class="container"><div class="section-head section-head--split"><div><span class="eyebrow">ثلاثة مسارات. وتفاصيل تخص مكانك.</span><h2>اختَر الخدمة الأقرب لفكرتك</h2></div><p>لكل مساحة احتياج مختلف. استعرض نطاق كل خدمة، ثم أرسل لنا تفاصيل موقعك.</p></div><div class="catalog">${services.map(s=>serviceCard(s)).join("")}</div></div></section>
  <section class="section section--warm"><div class="container design-story"><div class="design-story__media"><img src="/assets/services/gypsum-board.webp" width="1200" height="800" loading="lazy" decoding="async" alt="رسم توضيحي لتنسيق سقف جبس بورد مع الإضاءة المحيطية"><span class="media-note">تصوّر توضيحي للديكور</span></div><div class="design-story__copy"><span class="eyebrow">التفاصيل قبل التنفيذ</span><h2>مساحة متناسقة<br><em>تبدأ بقرارات واضحة.</em></h2><p>المقاسات، وارتفاع السقف، والخامة، والفتحات؛ تفاصيل صغيرة تصنع فرقًا في شكل المكان واستخدامه. نناقشها معك قبل تحديد الأعمال المطلوبة.</p><div class="decision-list"><div><b>01</b><span><strong>نفهم المساحة</strong><small>نوع الموقع، أبعاده، وحالته الحالية.</small></span></div><div><b>02</b><span><strong>ننسّق الفكرة والخامة</strong><small>التصميم، الألواح، الحواف، ومواقع الفتحات.</small></span></div><div><b>03</b><span><strong>نوضح نطاق العمل</strong><small>بنود التنفيذ وما يحتاج إلى معاينة أو تنسيق إضافي.</small></span></div></div><a class="text-link" href="/about">تعرّف على طريقة عملنا ←</a></div></div></section>
  <section class="section"><div class="container"><div class="section-head"><span class="eyebrow">من الفكرة إلى مراجعة التفاصيل</span><h2>خطوات مشروعك مع أبو تالين</h2></div><div class="project-steps">${[["أرسل فكرتك","الخدمة والحي والمقاسات التقريبية أو صورة مرجعية."],["مراجعة الموقع","تحديد حالة المساحة والحاجة إلى معاينة."],["اتفاق على النطاق","توضيح الخامة والتصميم وبنود التنفيذ والموعد."],["تنفيذ ومراجعة","متابعة التركيب وتفاصيل الحواف والفتحات والتشطيب."]].map(([t,d],i)=>`<article><span>0${i+1}</span><h3>${t}</h3><p>${d}</p></article>`).join("")}</div></div></section>
- ${requestForm()}${faq(homeFaqs)}${banner()}</main>${footer()}</body></html>`;
+ ${completedWork()}${requestForm()}${faq(homeFaqs)}${banner()}</main>${footer()}</body></html>`;
 }
 
 function serviceIndex() {
@@ -177,8 +229,9 @@ function serviceIndex() {
 
 function servicePage(service) {
  const description=`${service.summary} اطلب ${service.title} في الرياض على ${site.phoneDisplay}.`;
- const schema=pageSchema(`/services/${service.slug}`,`${service.title} في الرياض`,description,"WebPage",{mainEntity:{"@id":serviceId(service)},primaryImageOfPage:{"@type":"ImageObject",url:imageUrl(service),width:1200,height:800,caption:service.imageAlt}});
- return `${documentHead({title:`${service.title} في الرياض | ${site.name}`,description,canonical:serviceUrl(service),image:imageUrl(service),schema})}<body>${header("services")}<main id="main-content"><section class="service-detail-hero"><div class="container service-hero-grid"><div class="service-hero-copy"><nav class="breadcrumbs" aria-label="مسار الصفحة"><a href="/">الرئيسية</a> / <a href="/services">الخدمات</a> / ${service.title}</nav><span class="eyebrow">${service.category==="finishing"?"حلول الأسقف والجدران":"خدمات أبو تالين"} · الرياض</span><h1>${service.title}</h1><p>${service.lede}</p>${actions(service,true)}<div class="hero-facts"><span>${icon("home")}منازل ومنشآت</span><span>${icon("shield")}نطاق واضح</span><span>${icon("services")}خدمة داخل الرياض</span></div></div><figure class="service-hero-media"><img src="/assets/services/${service.image}" width="1200" height="800" fetchpriority="high" decoding="async" alt="${service.imageAlt}"><figcaption><span>${icon(service.icon)}</span><div><b>${service.title}</b><small>رسم توضيحي للخدمة</small></div></figcaption></figure></div></section><section class="section service-detail-section"><div class="container service-layout"><article class="service-content"><section class="content-block"><span class="eyebrow">نطاق الخدمة</span><h2>ماذا تشمل ${service.title}؟</h2><p>${service.summary} تحدد حالة الموقع والخامة والتصميم تفاصيل العرض النهائي.</p><ul class="check-grid">${service.scope.map(t=>`<li>${icon("shield")}<span>${t}</span></li>`).join("")}</ul></section><section class="content-block content-block--soft"><span class="eyebrow eyebrow--water">حدّد احتياجك</span><h2>متى تناسبك هذه الخدمة؟</h2><div class="signal-grid">${service.signals.map((t,i)=>`<div><b>0${i+1}</b><span>${t}</span></div>`).join("")}</div></section><section class="content-block"><span class="eyebrow">طريقة العمل</span><h2>خطوات من الفكرة إلى التنفيذ</h2><div class="detail-process">${service.steps.map((t,i)=>`<div><b>${i+1}</b><span>${t}</span></div>`).join("")}</div><p class="content-note">تُناقش الأعمال الإضافية والخامات والفتحات المطلوبة ضمن نطاق واضح قبل التنفيذ.</p></section><section class="content-block content-block--split"><div><span class="eyebrow eyebrow--water">قبل المعاينة</span><h2>جهّز تفاصيل موقعك</h2><ul class="plain-checks"><li>اسم الحي ونوع المساحة واستخدامها.</li><li>المقاسات التقريبية وارتفاع السقف إن توفر.</li><li>صورة مرجعية للفكرة أو الخامة المطلوبة.</li><li>صور آمنة توضح الموقع والفتحات القائمة.</li></ul></div><aside class="safety-card"><span>${icon("shield")}</span><h3>تنسيق يراعي الموقع</h3><p>تُراجع نقاط التثبيت والتمديدات والفتحات قبل العمل، وتُنسّق الأعمال التي تتطلب مختصين بحسب نطاق المشروع.</p></aside></section></article><aside class="service-aside"><div class="request-card"><span class="request-card__icon">${icon(service.icon)}</span><small>مشروع داخل الرياض</small><h2>لنفهم فكرتك أكثر</h2><p>أرسل المقاسات والحي والفكرة المطلوبة. نراجع التفاصيل معك لتحديد النطاق والخامات المناسبة.</p><a class="button button--primary" href="${contactLink(service)}">جهّز تفاصيل طلبك ←</a><a class="button button--secondary" href="tel:${site.phoneInternational}">${icon("phone")}<bdi>${site.phoneDisplay}</bdi></a><div class="request-card__meta"><span>نطاق الخدمة</span><b>مدينة الرياض</b></div></div><a class="back-services" href="/services">${icon("services")}جميع الخدمات</a></aside></div></section>${faq(service.faqs,`أسئلة عن ${service.title}`)}<section class="section"><div class="container"><div class="section-head"><span class="eyebrow">تفاصيل تكمل مشروعك</span><h2>خدمات مرتبطة</h2></div><div class="catalog catalog--pair">${services.filter(s=>s.slug!==service.slug).map(s=>serviceCard(s)).join("")}</div></div></section>${banner(`عندك فكرة لـ${service.title}؟`)}</main>${footer()}</body></html>`;
+ const image = serviceImage(service);
+ const schema=pageSchema(`/services/${service.slug}`,`${service.title} في الرياض`,description,"WebPage",{mainEntity:{"@id":serviceId(service)},primaryImageOfPage:imageSchema(image)});
+ return `${documentHead({title:`${service.title} في الرياض | ${site.name}`,description,canonical:serviceUrl(service),image,schema})}<body>${header("services")}<main id="main-content"><section class="service-detail-hero"><div class="container service-hero-grid"><div class="service-hero-copy"><nav class="breadcrumbs" aria-label="مسار الصفحة"><a href="/">الرئيسية</a> / <a href="/services">الخدمات</a> / ${service.title}</nav><span class="eyebrow">${service.category==="finishing"?"حلول الأسقف والجدران":"خدمات أبو تالين"} · الرياض</span><h1>${service.title}</h1><p>${service.lede}</p>${actions(service,true)}<div class="hero-facts"><span>${icon("home")}منازل ومنشآت</span><span>${icon("shield")}نطاق واضح</span><span>${icon("services")}خدمة داخل الرياض</span></div></div><figure class="service-hero-media"><img src="${image.path}" width="${image.width}" height="${image.height}" fetchpriority="high" decoding="async" alt="${image.alt}"><figcaption><span>${icon(service.icon)}</span><div><b>${image.title ?? service.title}</b><small>${image.label}</small></div></figcaption></figure></div></section><section class="section service-detail-section"><div class="container service-layout"><article class="service-content"><section class="content-block"><span class="eyebrow">نطاق الخدمة</span><h2>ماذا تشمل ${service.title}؟</h2><p>${service.summary} تحدد حالة الموقع والخامة والتصميم تفاصيل العرض النهائي.</p><ul class="check-grid">${service.scope.map(t=>`<li>${icon("shield")}<span>${t}</span></li>`).join("")}</ul></section><section class="content-block content-block--soft"><span class="eyebrow eyebrow--water">حدّد احتياجك</span><h2>متى تناسبك هذه الخدمة؟</h2><div class="signal-grid">${service.signals.map((t,i)=>`<div><b>0${i+1}</b><span>${t}</span></div>`).join("")}</div></section><section class="content-block"><span class="eyebrow">طريقة العمل</span><h2>خطوات من الفكرة إلى التنفيذ</h2><div class="detail-process">${service.steps.map((t,i)=>`<div><b>${i+1}</b><span>${t}</span></div>`).join("")}</div><p class="content-note">تُناقش الأعمال الإضافية والخامات والفتحات المطلوبة ضمن نطاق واضح قبل التنفيذ.</p></section><section class="content-block content-block--split"><div><span class="eyebrow eyebrow--water">قبل المعاينة</span><h2>جهّز تفاصيل موقعك</h2><ul class="plain-checks"><li>اسم الحي ونوع المساحة واستخدامها.</li><li>المقاسات التقريبية وارتفاع السقف إن توفر.</li><li>صورة مرجعية للفكرة أو الخامة المطلوبة.</li><li>صور آمنة توضح الموقع والفتحات القائمة.</li></ul></div><aside class="safety-card"><span>${icon("shield")}</span><h3>تنسيق يراعي الموقع</h3><p>تُراجع نقاط التثبيت والتمديدات والفتحات قبل العمل، وتُنسّق الأعمال التي تتطلب مختصين بحسب نطاق المشروع.</p></aside></section></article><aside class="service-aside"><div class="request-card"><span class="request-card__icon">${icon(service.icon)}</span><small>مشروع داخل الرياض</small><h2>لنفهم فكرتك أكثر</h2><p>أرسل المقاسات والحي والفكرة المطلوبة. نراجع التفاصيل معك لتحديد النطاق والخامات المناسبة.</p><a class="button button--primary" href="${contactLink(service)}">جهّز تفاصيل طلبك ←</a><a class="button button--secondary" href="tel:${site.phoneInternational}">${icon("phone")}<bdi>${site.phoneDisplay}</bdi></a><div class="request-card__meta"><span>نطاق الخدمة</span><b>مدينة الرياض</b></div></div><a class="back-services" href="/services">${icon("services")}جميع الخدمات</a></aside></div></section>${faq(service.faqs,`أسئلة عن ${service.title}`)}<section class="section"><div class="container"><div class="section-head"><span class="eyebrow">تفاصيل تكمل مشروعك</span><h2>خدمات مرتبطة</h2></div><div class="catalog catalog--pair">${services.filter(s=>s.slug!==service.slug).map(s=>serviceCard(s)).join("")}</div></div></section>${banner(`عندك فكرة لـ${service.title}؟`)}</main>${footer()}</body></html>`;
 }
 
 function about() {
@@ -196,7 +249,7 @@ function businessHours() {
 
 function contact() {
  const description=`تواصل مع ${site.name} بالرياض على ${site.phoneDisplay}. جهّز طلب البانل أو الجبس والديكور بالمقاسات والحي والفكرة المطلوبة عبر واتساب.`;
- return `${documentHead({title:`تواصل معنا | ${site.name}`,description,canonical:`${site.origin}/contact`,schema:pageSchema("/contact",`تواصل مع ${site.name}`,description,"ContactPage",{mainEntity:{"@id":businessId}})})}<body>${header("contact")}<main id="main-content"><section class="page-hero"><div class="container"><nav class="breadcrumbs" aria-label="مسار الصفحة"><a href="/">الرئيسية</a> / تواصل معنا</nav><span class="eyebrow">تواصل مباشر مع أبو تالين</span><h1>خلّنا نبدأ<br>بتفاصيل مشروعك.</h1><p>ساندويتش بانل أو جبس بورد أو ديكور للجدران والأسقف. أرسل اسم الحي والمقاسات التقريبية وصورة فكرتك إن توفرت.</p></div></section><section class="contact-options"><div class="container contact-options__grid"><a href="tel:${site.phoneInternational}" class="contact-option"><span>${icon("phone")}</span><div><small>اتصال مباشر</small><strong><bdi>${site.phoneDisplay}</bdi></strong><p>ناقش طلبك ونطاق العمل المطلوب.</p></div></a><a href="https://wa.me/${site.whatsapp}" target="_blank" rel="noopener noreferrer" class="contact-option"><span>${icon("whatsapp",true)}</span><div><small>واتساب</small><strong>شارك المقاسات والفكرة</strong><p>أضف صور الموقع أو مرجع التصميم.</p></div></a><div class="contact-option"><span>${icon("home")}</span><div><small>نطاق الخدمة</small><strong>مدينة الرياض</strong><p>الخدمة في موقع العميل؛ الموعد بالتنسيق.</p></div></div></div></section>${businessHours()}${requestForm()}<section class="section section--soft"><div class="container contact-area"><span class="eyebrow">زيارة تناسب نطاق طلبك</span><h2>نصل إلى موقعك داخل الرياض</h2><p>أرسل اسم الحي ونوع المساحة لتأكيد الموعد وإمكانية الزيارة. لا يوجد عنوان استقبال عملاء منشور؛ تُنفذ الخدمة في موقع العميل.</p><div class="chips"><span class="chip">شمال الرياض</span><span class="chip">شرق الرياض</span><span class="chip">وسط الرياض</span><span class="chip">غرب الرياض</span><span class="chip">جنوب الرياض</span></div></div></section></main>${footer()}</body></html>`;
+ return `${documentHead({title:`تواصل معنا | ${site.name}`,description,canonical:`${site.origin}/contact`,schema:pageSchema("/contact",`تواصل مع ${site.name}`,description,"ContactPage",{mainEntity:{"@id":businessId}})})}<body>${header("contact")}<main id="main-content"><section class="page-hero"><div class="container"><nav class="breadcrumbs" aria-label="مسار الصفحة"><a href="/">الرئيسية</a> / تواصل معنا</nav><span class="eyebrow">تواصل مباشر مع أبو تالين</span><h1>خلّنا نبدأ<br>بتفاصيل مشروعك.</h1><p>ساندويتش بانل أو جبس بورد أو ديكور للجدران والأسقف. أرسل اسم الحي والمقاسات التقريبية وصورة فكرتك إن توفرت.</p></div></section><section class="contact-options"><div class="container contact-options__grid"><a href="tel:${site.phoneInternational}" class="contact-option"><span>${icon("phone")}</span><div><small>اتصال مباشر</small><strong><bdi>${site.phoneDisplay}</bdi></strong><p>ناقش طلبك ونطاق العمل المطلوب.</p></div></a><a href="https://wa.me/${site.whatsapp}" target="_blank" rel="noopener noreferrer" class="contact-option"><span>${icon("whatsapp",true)}</span><div><small>واتساب</small><strong>شارك المقاسات والفكرة</strong><p>أضف صور الموقع أو مرجع التصميم.</p></div></a><div class="contact-option"><span>${icon("home")}</span><div><small>نطاق الخدمة</small><strong>مدينة الرياض</strong><p>الخدمة في موقع العميل؛ الموعد بالتنسيق.</p></div></div></div></section>${businessHours()}${requestForm()}<section class="section section--soft"><div class="container contact-area"><span class="eyebrow">زيارة تناسب نطاق طلبك</span><h2>نصل إلى موقعك داخل الرياض</h2><p>${site.serviceModel}</p><div class="chips"><span class="chip">شمال الرياض</span><span class="chip">شرق الرياض</span><span class="chip">وسط الرياض</span><span class="chip">غرب الرياض</span><span class="chip">جنوب الرياض</span></div></div></section></main>${footer()}</body></html>`;
 }
 
 function archivedPage(slug) {

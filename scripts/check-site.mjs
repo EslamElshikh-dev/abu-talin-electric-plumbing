@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { access, readFile } from 'node:fs/promises';
-import { services, site, retiredServiceSlugs } from './services-data.mjs';
+import { services, site, retiredServiceSlugs, workPhotos } from './services-data.mjs';
 
 const activePages = ['index.html', 'services.html', 'about.html', 'contact.html', ...services.map(s => `services/${s.slug}.html`)];
 const retiredPages = retiredServiceSlugs.map(slug => `services/${slug}.html`);
@@ -15,7 +15,7 @@ for (const [file, html] of allHtml) {
   assert(html.includes('<html lang="ar" dir="rtl">'), `${file}: Arabic RTL document missing`);
   assert.equal([...html.matchAll(/<h1(?:\s[^>]*)?>/g)].length, 1, `${file}: expected one H1`);
   assert(html.includes(site.name) && html.includes(site.phoneDisplay), `${file}: business identity missing`);
-  assert(html.includes('styles.css?v=2026111401'), `${file}: stale stylesheet URL`);
+  assert(html.includes(`styles.css?v=${site.stylesheetVersion}`), `${file}: stale stylesheet URL`);
   assert(html.includes('class="floating-actions"'), `${file}: floating contacts missing`);
   assert(!html.includes('mobile-bar'), `${file}: legacy fixed mobile bar`);
   const canonical = [...html.matchAll(/<link rel="canonical" href="([^"]+)"/g)];
@@ -34,8 +34,15 @@ for (const [file, html] of allHtml) {
   const business = graph.find(n => n['@id'] === `${site.origin}/#business`);
   assert.equal(business?.name, site.name, `${file}: schema name mismatch`);
   assert.equal(business?.telephone, site.phoneInternational, `${file}: schema phone mismatch`);
-  assert.equal(business?.areaServed?.name, 'الرياض', `${file}: wrong service area`);
-  assert(!business.aggregateRating && !business.review && !business.geo, `${file}: unverified ratings or coordinates`);
+  assert.equal(business?.areaServed?.name, site.serviceArea.city, `${file}: wrong service area`);
+  assert.equal(business?.areaServed?.containedInPlace?.containedInPlace?.name, site.serviceArea.country, `${file}: wrong service country`);
+  assert(!business.address && !business.hasMap && !business.aggregateRating && !business.review && !business.geo, `${file}: unexpected address, map pin or ratings`);
+  assert.deepEqual(business.contactPoint.hoursAvailable, site.hours.filter(period => !period.closed).map(period => ({
+    '@type': 'OpeningHoursSpecification',
+    dayOfWeek: period.days.map(day => `https://schema.org/${day}`),
+    opens: period.opens,
+    closes: period.closes
+  })), `${file}: inconsistent contact hours`);
   assert.equal(graph.filter(n => n['@type'] === 'WebSite').length, 1, `${file}: WebSite duplicates`);
   const offers = business.hasOfferCatalog.itemListElement;
   assert.equal(offers.length, services.length, `${file}: catalog mismatch`);
@@ -44,9 +51,22 @@ for (const [file, html] of allHtml) {
     assert.equal(service.provider['@id'], business['@id'], `${file}: wrong provider`);
     assert(services.some(s => s.title === service.name), `${file}: inactive service in schema`);
   }
+  const images = [...html.matchAll(/<img\b([^>]+)>/g)].map((match) => match[1]);
+  for (const photo of workPhotos) {
+    const route = `/services/${photo.service}`;
+    if (file !== 'index.html' && urlFor(file) !== `${site.origin}${route}`) continue;
+    const photoMarkup = images.find((attributes) => attributes.includes(`src="${photo.path}"`));
+    assert(photoMarkup, `${file}: original work image missing`);
+    assert(photoMarkup.includes(`alt="${photo.alt}"`), `${file}: wrong work image description`);
+    assert(photoMarkup.includes(`width="${photo.width}"`) && photoMarkup.includes(`height="${photo.height}"`), `${file}: wrong work image dimensions`);
+    if (file !== 'index.html') {
+      assert(html.includes(`property="og:image" content="${site.origin}${photo.path}"`), `${file}: inconsistent share image`);
+      assert(html.includes(`property="og:image:width" content="${photo.width}"`), `${file}: wrong share image width`);
+      assert(html.includes(`property="og:image:height" content="${photo.height}"`), `${file}: wrong share image height`);
+    }
+  }
   for (const m of html.matchAll(/icons\.svg(?:\?v=\d+)?#([a-z-]+)/g)) assert(iconIds.has(m[1]), `${file}: unknown icon ${m[1]}`);
-  for (const m of html.matchAll(/<img\b([^>]+)>/g)) {
-    const a = m[1];
+  for (const a of images) {
     assert(/\balt="[^"]*"/.test(a), `${file}: image alt missing`);
     assert(/\bwidth="\d+"/.test(a) && /\bheight="\d+"/.test(a), `${file}: image dimensions missing`);
     const src = a.match(/\bsrc="([^"]+)"/)?.[1];
