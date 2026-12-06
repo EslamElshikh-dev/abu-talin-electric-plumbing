@@ -604,3 +604,34 @@ footer :is(.footer-bottom,.footerBottom,.footer-bottom__inner,.footer-bottom-inn
   .business-hours th, .business-hours td { padding: 16px 12px; font-size: .9rem; }
   .business-hours th { width: 39%; }
 }
+
+.work-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 3vw, 28px);
+}
+
+.work-gallery__item {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--white);
+}
+
+.work-gallery__item img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--surface);
+}
+
+.work-gallery__item figcaption { padding: clamp(16px, 3vw, 24px); }
+.work-gallery__item h3 { color: var(--navy); margin: 0 0 8px; }
+.work-gallery__item p { margin: 0 0 12px; color: var(--muted); }
+
+@media (max-width: 680px) {
+  .work-gallery { grid-template-columns: 1fr; }
+}

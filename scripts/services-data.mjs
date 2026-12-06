@@ -166,9 +166,33 @@ export const retiredServiceSlugs = [
   "water-pumps-pressure"
 ];
 
+export const workPhotos = [
+  {
+    service: "sandwich-panel",
+    path: "/assets/work/riyadh-roof-panels.jpg",
+    width: 1536,
+    height: 1152,
+    title: "تغطية خارجية على هيكل معدني",
+    alt: "ألواح سقف خارجي مثبتة على هيكل معدني في أحد أعمال أبو تالين",
+    caption: "تظهر الصورة تفاصيل التثبيت والحواف والفتحات في السقف الخارجي."
+  },
+  {
+    service: "gypsum-board",
+    path: "/assets/work/riyadh-gypsum-ceiling.jpg",
+    width: 1152,
+    height: 1536,
+    title: "سقف جبس بورد بإضاءة محيطية",
+    alt: "سقف جبس بورد مع إضاءة محيطية ووحدات إنارة مدمجة من أعمال أبو تالين",
+    caption: "حواف متدرجة وتشطيب حول وحدات الإنارة داخل السقف."
+  }
+];
+
 export const site = {
   "name": "ساندويتش بانل وديكور ابو تالين",
-  "description": "ساندويتش بانل وديكور ابو تالين بالرياض لتركيب ألواح الأسقف والجدران وأعمال الجبس بورد والديكور. أرسل المقاسات والحي والفكرة المطلوبة على 0505174342.",
+  "description": "ساندويتش بانل وديكور ابو تالين لتركيب ألواح الأسقف والجدران والجبس بورد والديكور في موقع العميل داخل الرياض. اتصل على 0505174342 لمناقشة مشروعك.",
+  "serviceArea": { "city": "الرياض", "region": "منطقة الرياض", "country": "المملكة العربية السعودية" },
+  "serviceModel": "نعاين المشروع وننفّذ العمل في موقع العميل داخل مدينة الرياض. تُنسّق الزيارة وفق الحي ونوع الأعمال.",
+  "stylesheetVersion": "2026120601",
   "shareImage": "https://abu-talin-electric-plumbing.vercel.app/assets/brand/abu-talin-share-v3.png",
   "shareImageWidth": 1731,
   "shareImageHeight": 909,
